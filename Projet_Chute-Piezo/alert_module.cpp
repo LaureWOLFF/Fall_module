@@ -30,6 +30,7 @@ static float    pFall = 0;
 static uint32_t tStart = 0;          // détection IA
 static uint32_t tImpact = 0;         // moment où l'impact est confirmé
 static uint32_t tTapFrom = 0;        // on n'accepte que les tapes après cette date
+static uint32_t tCooldown = 0;       // pas de nouvel événement avant cette date (FALL_COOLDOWN_MS)
 static bool     armed = true;        // ré-armé quand l'IA repasse sous le seuil (déclenchement sur front montant)
 
 static bool before(uint32_t t) { return (int32_t)(millis() - t) < 0; }   // millis() < t (sans souci de débordement)
@@ -115,6 +116,7 @@ static void finish(FallKind kind, const char *msg) {
   Serial.printf("%s (%d en attente d'envoi)\n", msg, falllog_pending());
   if (kind == KIND_BALANCE) PLAY(SND_BALANCE, false);
   else                      PLAY(SND_ACK, false);
+  tCooldown = millis() + FALL_COOLDOWN_MS;      // la fenêtre IA contient encore cette chute
   state = NORMAL;
 }
 
@@ -131,6 +133,7 @@ static void enterConfirmed(uint32_t tPeak) {
 // ===== Appelé après chaque inférence =====
 void alert_on_inference(const FallResult &r) {
   if (!r.fall) { armed = true; return; }       // l'IA est repassée sous le seuil : prête pour une nouvelle chute
+  if (before(tCooldown)) { armed = false; return; }   // pause après événement : il faudra un nouveau front montant
   if (state != NORMAL || !armed) return;       // événement en cours, ou même chute encore dans la fenêtre de l'IA
   armed = false;
 
@@ -183,6 +186,7 @@ void alert_update() {
         finish(KIND_FALL_OK, "Reponse tardive : personne consciente / prise en charge");
       } else if (now - tImpact > ALARME_MAX_MS) {
         stopSound();
+        tCooldown = now + FALL_COOLDOWN_MS;
         state = NORMAL;
       }
       break;

@@ -2,11 +2,15 @@
 #include "config.h"
 #include <math.h>
 
-// Historique de l'amplitude (~4 s à 500 Hz)
+#ifndef PIEZO_MODE
+#define PIEZO_MODE 0
+#endif
+
+// Historique de l'amplitude (~4 s à 500 Hz), rangé dans l'ordre chronologique
 static const int RING = 2048;
 static uint32_t ringT[RING];
 static uint16_t ringA[RING];
-static int ringPos = 0;
+static int ringPos = 0;               // prochaine case à écrire
 
 // Dates des dernières tapes (pulses au-dessus de SEUIL_TAP)
 static const int NPULSES = 8;
@@ -26,6 +30,9 @@ static void piezoTask(void*) {
   const int CAL_N = 500;               // ~1 s de calibration du repos au démarrage
   bool above = false;
   uint32_t lastPulse = 0;
+  uint16_t pulsePeak = 0;              // plus grand pic du pulse en cours
+  uint32_t pulseStart = 0;
+  float minG = 1e9f, maxG = -1e9f;     // bruit de repos mesuré pendant la calibration
 
   for (;;) {
     if (!analogContinuousRead(&res, 20)) continue;   // attend un bloc (timeout 20 ms)
@@ -38,14 +45,23 @@ static void piezoTask(void*) {
 
     if (nCal < CAL_N) {                              // calibration : capteurs immobiles
       offG += g; offD += d;
-      if (++nCal == CAL_N) { offG /= CAL_N; offD /= CAL_N; }
+      if (g < minG) minG = g;
+      if (g > maxG) maxG = g;
+      if (++nCal == CAL_N) {
+        offG /= CAL_N; offD /= CAL_N;
+        Serial.printf("Piezo : repos=%d, bruit=%d (min %d, max %d)\n",
+                      (int)offG, (int)(maxG - minG), (int)minG, (int)maxG);
+        if (maxG - minG > 150)
+          Serial.println("ATTENTION : piezo tres bruyant au repos (absent, flottant ou mal branche ?)");
+      }
       continue;
     }
 
     float ag = fabsf(g - offG), ad = fabsf(d - offD);
     uint16_t amp = (uint16_t)fmaxf(ag, ad);
-    if (ag < 40) offG += (g - offG) * 0.01f;         // suivi lent de la dérive du repos
-    if (ad < 40) offD += (d - offD) * 0.01f;
+    // Suivi lent de la dérive du repos (~2 s de constante de temps à 500 Hz)
+    if (ag < 40) offG += (g - offG) * 0.001f;
+    if (ad < 40) offD += (d - offD) * 0.001f;
 
     uint32_t now = millis();
     portENTER_CRITICAL(&mux);
@@ -58,15 +74,23 @@ static void piezoTask(void*) {
     if (!above && amp > SEUIL_TAP && (now - lastPulse) > TAP_REFRACTORY_MS) {
       above = true;
       lastPulse = now;
+      pulsePeak = amp;
+      pulseStart = now;
       portENTER_CRITICAL(&mux);
       pulseT[pulsePos] = now;
       pulsePos = (pulsePos + 1) % NPULSES;
       portEXIT_CRITICAL(&mux);
     } else if (above && amp < SEUIL_TAP / 2) {
       above = false;
+#if PIEZO_MODE == 1
+      Serial.printf("PIEZO %s : pic=%u, duree=%u ms\n",
+                    pulsePeak > SEUIL_IMPACT ? "IMPACT" : "tape",
+                    (unsigned)pulsePeak, (unsigned)(now - pulseStart));
+#endif
     }
+    if (above && amp > pulsePeak) pulsePeak = amp;
 
-#if PIEZO_PLOT
+#if PIEZO_MODE == 2
     // 100 points/s : on garde le pic des 5 derniers échantillons pour ne pas rater un choc
     static float pkG = 0, pkD = 0;
     static int nPlot = 0;
@@ -92,32 +116,49 @@ void piezo_init() {
   Serial.println("Piezos : calibration du repos (1 s), ne pas bouger...");
 }
 
+// Plus grand pic depuis t0. On remonte du plus récent vers le plus ancien et on
+// s'arrête dès qu'on dépasse t0 : la section critique reste courte.
 uint16_t piezo_peak_since(uint32_t t0, uint32_t *tPeak) {
   uint16_t m = 0;
   uint32_t tm = 0;
   portENTER_CRITICAL(&mux);
-  for (int i = 0; i < RING; i++) {
-    if (ringT[i] >= t0 && ringA[i] > m) { m = ringA[i]; tm = ringT[i]; }
+  int i = ringPos;
+  for (int n = 0; n < RING; n++) {
+    i = (i - 1 + RING) % RING;
+    if (ringT[i] == 0 || (int32_t)(ringT[i] - t0) < 0) break;   // case vide ou trop ancienne
+    if (ringA[i] > m) { m = ringA[i]; tm = ringT[i]; }
   }
   portEXIT_CRITICAL(&mux);
   if (tPeak) *tPeak = tm;
   return m;
 }
 
-// Double tape : deux tapes séparées de TAP_GAP_MIN_MS à TAP_GAP_MAX_MS, depuis t0
+// Double tape : deux tapes séparées de TAP_GAP_MIN_MS à TAP_GAP_MAX_MS, depuis t0,
+// isolées (calme avant la 1re, calme après la 2e) : une secousse à 3-4 pulses ne compte pas.
 bool piezo_double_tap_since(uint32_t t0) {
   uint32_t p[NPULSES];
   portENTER_CRITICAL(&mux);
   memcpy(p, pulseT, sizeof(p));
   portEXIT_CRITICAL(&mux);
+  uint32_t now = millis();
 
   for (int i = 0; i < NPULSES; i++) {
     if (p[i] == 0 || (int32_t)(p[i] - t0) < 0) continue;
     for (int j = 0; j < NPULSES; j++) {
-      if (p[j] == 0 || (int32_t)(p[j] - t0) < 0) continue;
-      if ((int32_t)(p[j] - p[i]) <= 0) continue;     // j après i
+      if (p[j] == 0 || (int32_t)(p[j] - p[i]) <= 0) continue;   // j doit être après i
       uint32_t gap = p[j] - p[i];
-      if (gap >= TAP_GAP_MIN_MS && gap <= TAP_GAP_MAX_MS) return true;
+      if (gap < TAP_GAP_MIN_MS || gap > TAP_GAP_MAX_MS) continue;
+      if ((int32_t)(now - p[j]) < (int32_t)TAP_QUIET_AFTER_MS) continue;   // on attend la fin du calme
+
+      // Il ne doit y avoir QUE ces deux pulses entre (1re - calme avant) et (2e + calme après)
+      uint32_t lo = p[i] - TAP_QUIET_BEFORE_MS;
+      uint32_t hi = p[j] + TAP_QUIET_AFTER_MS;
+      int n = 0;
+      for (int k = 0; k < NPULSES; k++) {
+        if (p[k] == 0) continue;
+        if ((int32_t)(p[k] - lo) >= 0 && (int32_t)(hi - p[k]) >= 0) n++;
+      }
+      if (n == 2) return true;
     }
   }
   return false;
