@@ -7,8 +7,10 @@ import com.example.esp32.model.PayloadBuilder;
 import com.example.esp32.utils.AppExit;
 import com.example.esp32.auth.AuthService;
 import com.example.esp32.utils.LineAssembler;
+import com.example.esp32.model.FallHistoryStore;
+import com.example.esp32.model.FallRecord;
 
-
+import java.time.LocalDateTime;
 import javax.swing.*;
 import java.awt.*;
 import java.time.LocalTime;
@@ -37,6 +39,8 @@ public class MainFrame extends JFrame {
         t.setDaemon(true);
         return t;
     });
+
+    private final FallHistoryStore history;
 
     private final JButton scanBtn = new JButton("Scanner");
     private final JButton connectBtn = new JButton("Connecter");
@@ -70,6 +74,7 @@ public class MainFrame extends JFrame {
         this.username = username;
         this.auth = auth;
         this.ble = ble;
+        this.history = new FallHistoryStore(username);
         buildUI();
         updateButtons();
         try {
@@ -91,6 +96,8 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout(10, 10));
         ((JComponent) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
+        if (history.getLoadError() != null) log(history.getLoadError());
+
         JPanel centerPanel = new JPanel();
         centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
         centerPanel.add(buildFormPanel());
@@ -107,7 +114,7 @@ public class MainFrame extends JFrame {
         disconnectBtn.addActionListener(e -> onDisconnect());
         sendBtn.addActionListener(e -> onSend());
         deviceList.addListSelectionListener(e -> updateButtons());
-        historyButton.addActionListener(e -> openHistoryWindow());
+        historyButton.addActionListener(e -> new FallHistoryDialog(this, history).setVisible(true));
 
         pack();
         setLocationRelativeTo(null);
@@ -299,6 +306,15 @@ public class MainFrame extends JFrame {
             }
         }
 
+        LocalDateTime fallDate = null;
+        if (ago.matches("\\d+")) {
+            fallDate = LocalDateTime.now().minusSeconds(Long.parseLong(ago));
+        }
+        if ("FALL".equalsIgnoreCase(evt) && fallDate != null) {
+            recordFall(fallDate, id, p);
+        }
+        final LocalDateTime fFallDate = fallDate;
+
         final String fEvt = evt;
         final String fId  = id;
         final String fP   = p;
@@ -309,10 +325,11 @@ public class MainFrame extends JFrame {
         SwingUtilities.invokeLater(() -> {
             recvEvtLabel.setText(fEvt);
             recvIdLabel.setText(fId);
-            recvAgoLabel.setText(fAgo);
+            recvAgoLabel.setText(fFallDate == null ? "-"
+                    : fFallDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")));
             recvEvtLabel.setForeground("FALL".equalsIgnoreCase(fEvt) ? Color.RED : new Color(0, 128, 0));
 
-            String entry = String.format("[%s] EVT=%s | ID=%s | P=%s | AGO=%s s",
+            String entry = String.format("[%s] EVT=%s | ID=%s | P=%s | DATE=%s s",
                     timeStr, fEvt, fId, fP, fAgo);
             fallHistoryModel.add(0, entry);
 
@@ -422,4 +439,16 @@ public class MainFrame extends JFrame {
         historyFrame.toFront();
     }
 
+    /** Enregistre la chute dans l'historique sur disque. */
+    private void recordFall(LocalDateTime date, String idText, String pText) {
+        try {
+            int id = Integer.parseInt(idText.trim());
+            double p = Double.parseDouble(pText.trim());
+            history.add(new FallRecord(date, id, p));
+        } catch (NumberFormatException e) {
+            SwingUtilities.invokeLater(() -> log("Chute reçue illisible (n° ou probabilité)."));
+        } catch (RuntimeException e) {
+            SwingUtilities.invokeLater(() -> log("Historique non sauvegardé : " + e.getMessage()));
+        }
+    }
 }
