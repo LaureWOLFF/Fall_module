@@ -9,6 +9,7 @@ import com.example.esp32.auth.AuthService;
 import com.example.esp32.utils.LineAssembler;
 import com.example.esp32.model.FallHistoryStore;
 import com.example.esp32.model.FallRecord;
+import com.example.esp32.model.FallSeverity;
 
 import java.time.LocalDateTime;
 import javax.swing.*;
@@ -310,9 +311,11 @@ public class MainFrame extends JFrame {
         if (ago.matches("\\d+")) {
             fallDate = LocalDateTime.now().minusSeconds(Long.parseLong(ago));
         }
-        if ("FALL".equalsIgnoreCase(evt) && fallDate != null) {
-            recordFall(fallDate, id, p);
+        FallSeverity type = FallSeverity.fromCode(evt);
+        if (type != FallSeverity.UNKNOWN && fallDate != null) {
+            recordFall(fallDate, id, p, type);
         }
+        final FallSeverity fType = type;
         final LocalDateTime fFallDate = fallDate;
 
         final String fEvt = evt;
@@ -440,13 +443,13 @@ public class MainFrame extends JFrame {
     }
 
     /** Enregistre la chute dans l'historique sur disque. */
-    private void recordFall(LocalDateTime date, String idText, String pText) {
+    private void recordFall(LocalDateTime date, String idText, String pText, FallSeverity type) {
         try {
             int id = Integer.parseInt(idText.trim());
             double p = Double.parseDouble(pText.trim());
-            history.add(new FallRecord(date, id, p));
+            history.add(new FallRecord(date, type, id, p));
         } catch (NumberFormatException e) {
-            SwingUtilities.invokeLater(() -> log("Chute reçue illisible (n° ou probabilité)."));
+            SwingUtilities.invokeLater(() -> log("Événement reçu illisible (n° ou probabilité)."));
         } catch (RuntimeException e) {
             SwingUtilities.invokeLater(() -> log("Historique non sauvegardé : " + e.getMessage()));
         }

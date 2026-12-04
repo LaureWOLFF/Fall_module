@@ -19,8 +19,8 @@ constexpr uint8_t BUZZER_PIN  = 19;
 constexpr uint16_t BUZZER_FREQ = 2700;   // Hz, (non utilisé : les fréquences sont dans alert_module.cpp)
 
 // Seuils piézo en unités ADC (0..4095, écart par rapport au repos) : À CALIBRER
-constexpr uint16_t SEUIL_IMPACT = 200;   // choc d'une chute
-constexpr uint16_t SEUIL_TAP    = 60;   // tape volontaire sur le boîtier (plus faible)
+constexpr uint16_t MARGE_IMPACT = 300;   // choc d'une chute
+constexpr uint16_t MARGE_TAP    = 60;   // tape volontaire sur le boîtier (plus faible)
 
 // Visualisation du piézo (pour calibrer les seuils)
 //   0 = rien

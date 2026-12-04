@@ -11,6 +11,8 @@ static const int RING = 2048;
 static uint32_t ringT[RING];
 static uint16_t ringA[RING];
 static int ringPos = 0;               // prochaine case à écrire
+// Seuil d'impact calibré dynamiquement (accessible par alert_module.cpp)
+static volatile uint16_t g_seuilImpact = 600;
 
 // Dates des dernières tapes (pulses au-dessus de SEUIL_TAP)
 static const int NPULSES = 8;
@@ -30,28 +32,50 @@ static void piezoTask(void*) {
   const int CAL_N = 500;               // ~1 s de calibration du repos au démarrage
   bool above = false;
   uint32_t lastPulse = 0;
-  uint16_t pulsePeak = 0;              // plus grand pic du pulse en cours
+  uint16_t pulsePeak = 0;
   uint32_t pulseStart = 0;
-  float minG = 1e9f, maxG = -1e9f;     // bruit de repos mesuré pendant la calibration
+
+  float minG = 1e9f, maxG = -1e9f;
+  float minD = 1e9f, maxD = -1e9f;
+  uint16_t seuilTap = 200;             // valeurs par défaut avant fin de calibration
+  uint16_t seuilImpact = 600;
 
   for (;;) {
-    if (!analogContinuousRead(&res, 20)) continue;   // attend un bloc (timeout 20 ms)
+    if (!analogContinuousRead(&res, 20)) continue;
 
     float g = 0, d = 0;
-    for (int i = 0; i < NB_PIEZOS; i++) {            // on retrouve chaque capteur par sa pin
+    for (int i = 0; i < NB_PIEZOS; i++) {
       if (res[i].pin == PIEZO_G_PIN) g = res[i].avg_read_raw;
       else if (res[i].pin == PIEZO_D_PIN) d = res[i].avg_read_raw;
     }
 
-    if (nCal < CAL_N) {                              // calibration : capteurs immobiles
+    if (nCal < CAL_N) {
       offG += g; offD += d;
       if (g < minG) minG = g;
       if (g > maxG) maxG = g;
+      if (NB_PIEZOS == 2) {
+        if (d < minD) minD = d;
+        if (d > maxD) maxD = d;
+      }
+
       if (++nCal == CAL_N) {
-        offG /= CAL_N; offD /= CAL_N;
-        Serial.printf("Piezo : repos=%d, bruit=%d (min %d, max %d)\n",
-                      (int)offG, (int)(maxG - minG), (int)minG, (int)maxG);
-        if (maxG - minG > 150)
+        offG /= CAL_N;
+        offD /= CAL_N;
+
+        // Demi-amplitude crête-à-crête du bruit de repos autour de la moyenne
+        float noiseG = fmaxf(maxG - offG, offG - minG);
+        float noiseD = (NB_PIEZOS == 2) ? fmaxf(maxD - offD, offD - minD) : 0.0f;
+        uint16_t noiseMax = (uint16_t)ceilf(fmaxf(noiseG, noiseD));
+
+        seuilTap    = noiseMax + MARGE_TAP;
+        seuilImpact = noiseMax + MARGE_IMPACT;
+        g_seuilImpact = seuilImpact;
+
+        Serial.printf("Piezo : reposG=%d, bruitMax=%u -> seuilTap=%u, seuilImpact=%u\n",
+                      (int)offG, (unsigned)noiseMax,
+                      (unsigned)seuilTap, (unsigned)seuilImpact);
+
+        if ((maxG - minG) > 150)
           Serial.println("ATTENTION : piezo tres bruyant au repos (absent, flottant ou mal branche ?)");
       }
       continue;
@@ -59,7 +83,8 @@ static void piezoTask(void*) {
 
     float ag = fabsf(g - offG), ad = fabsf(d - offD);
     uint16_t amp = (uint16_t)fmaxf(ag, ad);
-    // Suivi lent de la dérive du repos (~2 s de constante de temps à 500 Hz)
+
+    // Suivi lent de la dérive du repos
     if (ag < 40) offG += (g - offG) * 0.001f;
     if (ad < 40) offD += (d - offD) * 0.001f;
 
@@ -70,8 +95,8 @@ static void piezoTask(void*) {
     ringPos = (ringPos + 1) % RING;
     portEXIT_CRITICAL(&mux);
 
-    // Détection d'une tape : front montant au-dessus de SEUIL_TAP, avec hystérésis + période réfractaire
-    if (!above && amp > SEUIL_TAP && (now - lastPulse) > TAP_REFRACTORY_MS) {
+    // Détection avec les seuils calibrés automatiquement
+    if (!above && amp > seuilTap && (now - lastPulse) > TAP_REFRACTORY_MS) {
       above = true;
       lastPulse = now;
       pulsePeak = amp;
@@ -80,31 +105,31 @@ static void piezoTask(void*) {
       pulseT[pulsePos] = now;
       pulsePos = (pulsePos + 1) % NPULSES;
       portEXIT_CRITICAL(&mux);
-    } else if (above && amp < SEUIL_TAP / 2) {
+    } else if (above && amp < seuilTap / 2) {
       above = false;
 #if PIEZO_MODE == 1
       Serial.printf("PIEZO %s : pic=%u, duree=%u ms\n",
-                    pulsePeak > SEUIL_IMPACT ? "IMPACT" : "tape",
+                    pulsePeak > seuilImpact ? "IMPACT" : "tape",
                     (unsigned)pulsePeak, (unsigned)(now - pulseStart));
 #endif
     }
     if (above && amp > pulsePeak) pulsePeak = amp;
 
 #if PIEZO_MODE == 2
-    // 100 points/s : on garde le pic des 5 derniers échantillons pour ne pas rater un choc
     static float pkG = 0, pkD = 0;
     static int nPlot = 0;
     pkG = fmaxf(pkG, ag);
     pkD = fmaxf(pkD, ad);
     if (++nPlot >= 5) {
       Serial.printf("G:%d,D:%d,TAP:%u,IMPACT:%u\n", (int)pkG, (int)pkD,
-                    (unsigned)SEUIL_TAP, (unsigned)SEUIL_IMPACT);
+                    (unsigned)seuilTap, (unsigned)seuilImpact);
       pkG = pkD = 0;
       nPlot = 0;
     }
 #endif
   }
 }
+
 
 void piezo_init() {
   analogContinuousSetWidth(12);
@@ -131,6 +156,10 @@ uint16_t piezo_peak_since(uint32_t t0, uint32_t *tPeak) {
   portEXIT_CRITICAL(&mux);
   if (tPeak) *tPeak = tm;
   return m;
+}
+
+uint16_t piezo_seuil_impact() {
+  return g_seuilImpact;
 }
 
 // Double tape : deux tapes séparées de TAP_GAP_MIN_MS à TAP_GAP_MAX_MS, depuis t0,

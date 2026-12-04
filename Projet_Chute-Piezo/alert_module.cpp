@@ -145,7 +145,7 @@ void alert_on_inference(const FallResult &r) {
   // (protégé : juste après le démarrage, tStart < LOOKBACK_MS ferait déborder la soustraction)
   uint32_t t0 = (tStart > LOOKBACK_MS) ? (tStart - LOOKBACK_MS) : 0;
   uint32_t tPeak = 0;
-  if (piezo_peak_since(t0, &tPeak) > SEUIL_IMPACT) {
+  if (piezo_peak_since(t0, &tPeak) > piezo_seuil_impact()) {
     enterConfirmed(tPeak);
   } else {
     state = CHUTE_EN_COURS;                     // sinon on attend un impact (en silence)
@@ -162,7 +162,7 @@ void alert_update() {
 
     case CHUTE_EN_COURS: {
       uint32_t tPeak = 0;
-      if (piezo_peak_since(tStart, &tPeak) > SEUIL_IMPACT) {
+      if (piezo_peak_since(tStart, &tPeak) > piezo_seuil_impact()) {
         enterConfirmed(tPeak);
       } else if (now - tStart > FENETRE_IMPACT_MS) {
         finish(KIND_BALANCE, "Perte d'equilibre (pas d'impact)");

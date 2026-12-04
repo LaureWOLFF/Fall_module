@@ -2,7 +2,9 @@ package com.example.esp32.ui;
 
 import com.example.esp32.model.FallHistoryStore;
 import com.example.esp32.model.FallRecord;
+import com.example.esp32.model.FallSeverity;
 
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -52,6 +54,25 @@ public class FallHistoryDialog extends JDialog {
         table.getColumnModel().getColumn(1).setPreferredWidth(90);
         table.getColumnModel().getColumn(2).setPreferredWidth(50);
         table.getColumnModel().getColumn(3).setPreferredWidth(100);
+        table.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int column) {
+                Component comp = super.getTableCellRendererComponent(
+                        tbl, value, isSelected, hasFocus, row, column);
+                if (!isSelected) {
+                    FallSeverity sev = (value instanceof FallSeverity fs) ? fs : FallSeverity.UNKNOWN;
+                    comp.setForeground(switch (sev) {
+                        case FALL_ALERT -> new Color(180, 0, 0);
+                        case FALL_OK -> new Color(200, 110, 0);
+                        case LOSS_OF_BALANCE -> Color.orange;
+                        case UNKNOWN -> Color.GRAY;
+                    });
+                }
+                return comp;
+            }
+        });
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setPreferredSize(new Dimension(620, 300));
@@ -88,9 +109,10 @@ public class FallHistoryDialog extends JDialog {
         shown = store.all();
         model.setRowCount(0);
         for (FallRecord r : shown) {
+            FallSeverity sev = r.severity(); // adapte le nom du getter si différent dans FallRecord
             model.addRow(new Object[]{
                     DATE_FORMAT.format(r.date()),
-                    "Chute",
+                    sev,
                     r.id(),
                     String.format(Locale.FRANCE, "%.1f %%", r.probability() * 100)
             });

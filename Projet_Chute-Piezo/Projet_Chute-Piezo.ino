@@ -29,10 +29,10 @@ static void sendPendingFall() {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  fall_init();
-  piezo_init();
-  alert_init();
+  piezo_init();  
   ble_init();
+  alert_init();
+  fall_init();
 }
 
 void loop() {
@@ -47,7 +47,7 @@ void loop() {
   
   Serial.printf("p=%.3f  acc=[%+.2f %+.2f %+.2f] g  gyr=[%+7.1f %+7.1f %+7.1f] deg/s  inference=%lu us%s\n",
                 r.p, r.acc[0], r.acc[1], r.acc[2], r.gyr[0], r.gyr[1], r.gyr[2],
-                (unsigned long)r.us, r.fall ? "  <-- FALL DETECTED" : "");
+                (unsigned long)r.us, r.fall ? "  <-- LOSS BALANCE DETECTED" : "");
                 
   alert_on_inference(r);        // l'IA déclenche, le piézo confirme
 }

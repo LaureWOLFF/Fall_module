@@ -5,25 +5,23 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="009fdf8b-d26f-450d-97b7-91f133090639" name="Changes" comment="&quot;interface ver2 + fct pour affiché les info recues&quot;">
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/model/FallHistoryStore.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/model/FallRecord.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/ui/FallHistoryDialog.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50_[Changes]/BluetoothService.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50_[Changes]/MockBluetoothService.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50_[Changes]/PayloadBuilder.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50_[Changes]/SimpleBleService.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50_[Changes]/shelved.patch" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_19_11_2026_11_50__Changes_.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_20_11_2026_08_26_[Changes]/shelved.patch" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_20_11_2026_08_26__Changes_.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_20_11_2026_08_29_[Changes]/MainFrame.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_20_11_2026_08_29_[Changes]/shelved.patch" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/shelf/Uncommitted_changes_before_Update_at_20_11_2026_08_29__Changes_.xml" beforeDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/model/FallSeverity.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/esp32/model/FallRecord.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/model/FallRecord.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/esp32/ui/FallHistoryDialog.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/ui/FallHistoryDialog.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/esp32/ui/MainFrame.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/esp32/ui/MainFrame.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/model/FallRecord.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/model/FallRecord.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog$1.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog$2.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/FallHistoryDialog.class" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame$1.class" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame$2.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame$2.class" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/com/example/esp32/ui/MainFrame.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Projet_Chute-Piezo/Projet_Chute-Piezo.ino" beforeDir="false" afterPath="$PROJECT_DIR$/../Projet_Chute-Piezo/Projet_Chute-Piezo.ino" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Projet_Chute-Piezo/alert_module.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/../Projet_Chute-Piezo/alert_module.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Projet_Chute-Piezo/config.h" beforeDir="false" afterPath="$PROJECT_DIR$/../Projet_Chute-Piezo/config.h" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Projet_Chute-Piezo/piezo_module.cpp" beforeDir="false" afterPath="$PROJECT_DIR$/../Projet_Chute-Piezo/piezo_module.cpp" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../Projet_Chute-Piezo/piezo_module.h" beforeDir="false" afterPath="$PROJECT_DIR$/../Projet_Chute-Piezo/piezo_module.h" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -140,6 +138,8 @@
       <workItem from="1795165914689" duration="6139000" />
       <workItem from="1795677279055" duration="6091000" />
       <workItem from="1795769230962" duration="623000" />
+      <workItem from="1796368367306" duration="3889000" />
+      <workItem from="1796374185785" duration="2009000" />
     </task>
     <servers />
   </component>
